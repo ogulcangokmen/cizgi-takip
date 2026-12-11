@@ -67,12 +67,12 @@ button:focus-visible,select:focus-visible,input:focus-visible{outline:3px solid 
 .tl .f:last-of-type{border:0}
 .tl select{width:180px}
 .tl input[type=text]{width:150px;height:40px;border-radius:8px;border:1px solid var(--line);background:#2a241c;padding:0 8px;font-size:16px}
-.calib{position:absolute;left:50%;transform:translateX(-50%);bottom:max(12px,env(safe-area-inset-bottom));width:min(96vw,520px);background:var(--pane);border:1px solid var(--warn);border-radius:16px;padding:10px 14px 12px;backdrop-filter:blur(6px);z-index:4}
-.calib b{font:700 20px/1.1 "Barlow Condensed",sans-serif;color:var(--warn)}
-.calib p{margin:4px 0 6px;font-size:14px;color:var(--mute)}
-.calib .f{border:0;padding:2px 0}
-.calib input[type=number]{width:96px;height:40px;border-radius:8px;border:1px solid var(--line);background:#2a241c;padding:0 8px;font-size:16px}
-body.cal .hud,body.cal .simctl{display:none!important}
+.calib{position:absolute;left:50%;transform:translateX(-50%);bottom:max(8px,env(safe-area-inset-bottom));width:min(98vw,640px);background:var(--pane);border:1px solid var(--warn);border-radius:16px;padding:8px 10px;backdrop-filter:blur(6px);z-index:4}
+.crow{display:flex;flex-wrap:wrap;gap:8px 14px;align-items:center;justify-content:center}
+.cg{display:flex;gap:6px;align-items:center;font-size:15px;white-space:nowrap}
+.btn.sq{width:44px;padding:0;display:grid;place-items:center}
+.calib input[type=number]{width:70px;height:40px;border-radius:8px;border:1px solid var(--line);background:#2a241c;padding:0 8px;font-size:16px}
+body.cal.land .top,body.cal .hud,body.cal .simctl,body.cal .lb,body.cal .tool,body.cal .msg{display:none!important}
 .row{display:flex;flex-wrap:wrap;gap:8px;margin-top:10px}
 .note{font-size:14px;color:var(--mute);margin:8px 0 0}
 .start{position:absolute;inset:0;background:radial-gradient(120% 80% at 50% 100%,#3b2a19 0,#14110d 70%);display:grid;place-items:center;padding:24px;z-index:6}
@@ -98,10 +98,11 @@ body.land .hud{left:auto;right:max(12px,env(safe-area-inset-right));top:50%;bott
   <div id="vpick" class="msg" hidden><b>Video seç</b><p class="note" style="margin:4px 0 8px">Örnek videolar sanal tarlada çekilmiş gibi üretildi; seçince doğru takım da seçilir.</p>
     <div class="row"><button class="btn" data-s="ekim">Ekim örneği</button><button class="btn" data-s="gubre">Gübre/ilaç örneği</button><button class="btn" data-s="surum">Sürüm örneği</button><button class="btn pri" id="ownV">Kendi videom</button></div></div>
   <div id="calib" class="calib" hidden>
-    <b>Kalibrasyon</b>
-    <p>1. Turuncu çizgiyi parmağınla görüntüdeki ufka sürükle. 2. Kameranın gördüğü en alt satırın genişliğini gir. 3. Traktör ize tam otururken "Şu anki izi hedef yap"a bas.</p>
-    <label class="f">Alt kenar genişliği (m)<input type="number" id="calBw" min="0.5" max="20" step="0.1"></label>
-    <div class="row"><button class="btn" id="calT">Şu anki izi hedef yap</button><button class="btn pri" id="calX">Bitti</button></div>
+    <div class="crow">
+      <span class="cg"><button class="btn sq" id="hzUp" aria-label="Ufku yukarı al"><svg width="18" height="18" viewBox="0 0 24 24" fill="currentColor"><path d="M4 16l8-9 8 9z"/></svg></button><button class="btn sq" id="hzDn" aria-label="Ufku aşağı al"><svg width="18" height="18" viewBox="0 0 24 24" fill="currentColor"><path d="M4 8l8 9 8-9z"/></svg></button><span>Ufuk</span></span>
+      <label class="cg">Alt kenar <input type="number" id="calBw" min="0.5" max="20" step="0.1"> m</label>
+      <span class="cg"><button class="btn" id="calT">İzi hedef yap</button><button class="btn pri" id="calX">Bitti</button></span>
+    </div>
   </div>
   <div id="msg" class="msg" hidden><span id="msgT"></span><br><button class="btn" id="msgX">Tamam</button></div>
   <section class="hud lost" id="hud" aria-live="polite">
@@ -247,19 +248,19 @@ let DW=0,DH=0,dpr=1,map={s:1,ox:0,oy:0};
 function resize(){dpr=Math.min(2,devicePixelRatio||1);DW=cv.width=Math.round(innerWidth*dpr);DH=cv.height=Math.round(innerHeight*dpr);
   document.documentElement.style.setProperty('--ctl',mode==='sim'?($('#simctl').offsetHeight+8)+'px':'0px');
   const land=innerWidth>innerHeight;document.body.classList.toggle('land',land);
-  const t=$('#lb').getBoundingClientRect().bottom+6,b=land?innerHeight:$(cal?'#calib':'#hud').getBoundingClientRect().top-6;
+  const t=cal&&land?4:$(cal?'.top':'#lb').getBoundingClientRect().bottom+6,b=cal?$('#calib').getBoundingClientRect().top-6:land?innerHeight:$('#hud').getBoundingClientRect().top-6;
   area={t:t*dpr,h:Math.max(100,b-t)*dpr}}
 let area={t:0,h:1};
 const P=(x,y)=>[map.ox+x*map.s,map.oy+y*map.s];
 function draw(){
-  let s=Math.max(DW/PW,area.h/PH);if(PW*s>DW*2)s=DW*2/PW;
+  let s=cal?Math.min(DW/PW,area.h/PH):Math.max(DW/PW,area.h/PH);if(PW*s>DW*2)s=DW*2/PW;
   map={s,ox:(DW-PW*s)/2,oy:area.t+(area.h-PH*s)/2};
   ctx.fillStyle='#14110d';ctx.fillRect(0,0,DW,DH);
   if(mode==='sim')ctx.drawImage(pc,map.ox,map.oy,PW*s,PH*s);
   else if(video&&video.readyState>=2)ctx.drawImage(video,map.ox,map.oy,PW*s,PH*s);
   const g=geo(),yt=yTop(g),yb=PH-1,st=state;
   ctx.lineCap='round';
-  if(cal||(!$('#sheet').hidden&&mode!=='sim')){const[,hy]=P(0,g.hz);ctx.strokeStyle='#ffb21f';ctx.setLineDash([10*dpr,8*dpr]);ctx.lineWidth=2*dpr;ctx.beginPath();ctx.moveTo(0,hy);ctx.lineTo(DW,hy);ctx.stroke();ctx.setLineDash([]);ctx.fillStyle='#ffb21f';ctx.font=`600 ${14*dpr}px Barlow`;ctx.fillText(cal?'UFUK · yukarı/aşağı sürükle':'ufuk',10*dpr,hy-8*dpr);if(cal){ctx.beginPath();ctx.arc(DW/2,hy,14*dpr,0,7);ctx.fill();const[,by]=P(0,PH-1);ctx.fillText(`alt kenar: ${S.bw} m`,10*dpr,Math.min(by,DH)-10*dpr)}}
+  if(cal||(!$('#sheet').hidden&&mode!=='sim')){const[,hy]=P(0,g.hz);ctx.strokeStyle='#ffb21f';ctx.setLineDash([10*dpr,8*dpr]);ctx.lineWidth=2*dpr;ctx.beginPath();ctx.moveTo(0,hy);ctx.lineTo(DW,hy);ctx.stroke();ctx.setLineDash([]);ctx.fillStyle='#ffb21f';ctx.font=`600 ${14*dpr}px Barlow`;ctx.fillText(cal?'UFUK · parmakla sürükle ya da oklarla ayarla':'ufuk',10*dpr,hy-8*dpr);if(cal&&calNote&&performance.now()-calNoteT<3000){ctx.textAlign='center';ctx.fillText(calNote,DW/2,hy+28*dpr);ctx.textAlign='start'}if(cal){ctx.beginPath();ctx.arc(DW/2,hy,14*dpr,0,7);ctx.fill();const[,by]=P(0,PH-1);ctx.fillText(`alt kenar: ${S.bw} m`,10*dpr,Math.min(by,DH)-10*dpr)}}
   // hedef çizgi (traktörün gittiği yer)
   ctx.setLineDash([12*dpr,10*dpr]);ctx.strokeStyle='rgba(255,255,255,.85)';ctx.lineWidth=3*dpr;ctx.beginPath();ctx.moveTo(...P(xT(g,yb),yb));ctx.lineTo(...P(xT(g,yt),yt));ctx.stroke();ctx.setLineDash([]);
   if(T.ok){
@@ -388,7 +389,10 @@ function setCal(on){if(on&&mode==='sim'){msg('Simülasyonda kalibrasyon gerekmez
   if(on)sample=false;cal=on;document.body.classList.toggle('cal',on);$('#calib').hidden=!on;$('#sheet').hidden=true;$('#vpick').hidden=true;msg('');$('#calBw').value=S.bw;resize()}
 $('#calGo').onclick=()=>setCal(true);$('#calX').onclick=()=>setCal(false);
 $('#calBw').oninput=e=>{const v=+e.target.value;if(v>0){S.bw=v;const b=document.querySelector('[data-k=bw]');if(b)b.value=v;save()}};
-$('#calT').onclick=()=>$('#setT').click();
+$('#calT').onclick=()=>{$('#setT').click();const t=$('#msgT').textContent;msg('');calNote=t;calNoteT=performance.now()};
+let calNote='',calNoteT=0;
+const nudge=d=>{S.hz=Math.round(Math.max(0,Math.min(70,S.hz+d))*10)/10;const r=document.querySelector('[data-k=hz]');if(r)r.value=S.hz;T.lost=99;save()};
+for(const[id,d]of[['#hzUp',-.5],['#hzDn',.5]]){let iv;const b=$(id);b.addEventListener('pointerdown',e=>{e.preventDefault();nudge(d);iv=setInterval(()=>nudge(d),90)});for(const ev of['pointerup','pointerleave','pointercancel'])b.addEventListener(ev,()=>clearInterval(iv))}
 $('#cenT').onclick=()=>{S.tx=.5;save()};
 $('#msgX').onclick=()=>msg('');
 $('#go').onclick=async()=>{$('#start').hidden=true;try{actx=new (window.AudioContext||window.webkitAudioContext)();await actx.resume()}catch(e){}
