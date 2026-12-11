@@ -100,7 +100,7 @@ body.land .hud{left:auto;right:max(12px,env(safe-area-inset-right));top:50%;bott
   <div id="calib" class="calib" hidden>
     <div class="crow">
       <span class="cg"><button class="btn sq" id="hzUp" aria-label="Ufku yukarı al"><svg width="18" height="18" viewBox="0 0 24 24" fill="currentColor"><path d="M4 16l8-9 8 9z"/></svg></button><button class="btn sq" id="hzDn" aria-label="Ufku aşağı al"><svg width="18" height="18" viewBox="0 0 24 24" fill="currentColor"><path d="M4 8l8 9 8-9z"/></svg></button><span>Ufuk</span></span>
-      <label class="cg">Alt kenar <input type="number" id="calBw" min="0.5" max="20" step="0.1"> m</label>
+      <label class="cg">Kamera yüksekliği <input type="number" id="calBw" min="0.3" max="5" step="0.05"> m</label>
       <span class="cg"><button class="btn" id="calT">İzi hedef yap</button><button class="btn pri" id="calX">Bitti</button></span>
     </div>
   </div>
@@ -134,9 +134,10 @@ body.land .hud{left:auto;right:max(12px,env(safe-area-inset-right));top:50%;bott
     <h3>Kamera kalibrasyonu</h3>
     <div class="row"><button class="btn pri" id="calGo">Görüntü üstünde kalibre et</button></div>
     <label class="f">Ufuk çizgisi (%)<input type="range" data-k="hz" min="0" max="70" step="1"></label>
-    <label class="f">Görüntü alt kenarı genişliği (m)<input type="number" data-k="bw" min="0.5" max="20" step="0.1"></label>
+    <label class="f">Kamera yüksekliği, yerden (m)<input type="number" data-k="camH" min="0.3" max="5" step="0.05"></label>
+    <label class="f">Ekran yönü<select data-k="ori"><option value="oto">Otomatik döner</option><option value="yatay">Hep yatay</option><option value="dikey">Hep dikey</option></select></label>
     <div class="row"><button class="btn pri" id="setT">Şu anki izi hedef yap</button><button class="btn" id="cenT">Hedefi ortala</button></div>
-    <p class="note">Ufuk çizgisini görüntüdeki ufka hizala. Alt kenar genişliği için kameranın gördüğü en alt satırdaki toprağın genişliğini metreyle ölç. Traktörü ize tam oturttuğunda "Şu anki izi hedef yap"a bas.</p>
+    <p class="note">Bir kez yapılır; telefonun yeri ya da açısı değişmedikçe tekrar gerekmez. 1) Telefonu tutucuya düz (yana yatmadan) tak. 2) Turuncu ufuk çizgisini tarlanın uzaktaki ufkuna hizala. 3) Şerit metreyle telefon kamerasının yerden yüksekliğini ölç ve gir. 4) Traktör ize tam otururken "Şu anki izi hedef yap"a bas.</p>
   </aside>
   <div class="start" id="start"><div>
     <h1>Ekim çizgisi takip</h1>
@@ -155,7 +156,7 @@ const pc=document.createElement('canvas');pc.width=PW;pc.height=PH;
 const pctx=pc.getContext('2d',{willReadFrequently:true});
 const TYPES={mark:'Markör izi (koyu oluk)',ridge:'Açık sırt',wheel:'Tekerlek izi',edge:'İşlenmiş toprak sınırı'};
 const DTOOLS=()=>[{id:'ekim',name:'Ekim (mibzer)',w:6,type:'mark',yel:10,red:25},{id:'gubre',name:'Gübre',w:12,type:'wheel',yel:25,red:50},{id:'ilac',name:'İlaçlama',w:12,type:'wheel',yel:20,red:40},{id:'surum',name:'Sürüm',w:3,type:'edge',yel:10,red:20}];
-const DEF={snd:true,vib:true,hz:30,bw:6,tx:.5,dbg:false,tools:DTOOLS(),tool:'ekim'};
+const DEF={snd:true,vib:true,hz:30,camH:2.4,ori:'oto',tx:.5,dbg:false,tools:DTOOLS(),tool:'ekim'};
 let S=DEF;try{S=Object.assign({},DEF,JSON.parse(localStorage.getItem('cizgi-ayar')||'{}'))}catch(e){}
 if(!Array.isArray(S.tools)||!S.tools.length)S.tools=DTOOLS();
 const cur=()=>S.tools.find(t=>t.id===S.tool)||S.tools[0];
@@ -202,7 +203,7 @@ function stepSim(dt){
 function geo(){
   if(mode==='sim')return{hz:SIM.hz,vpx:PW/2,tx:PW/2,cpp:SIM.h/(PH-1-SIM.hz)*100};
   if(sample)return{hz:.3*PH,vpx:PW/2,tx:PW/2,cpp:600/PW};
-  return{hz:S.hz/100*PH,vpx:PW/2,tx:S.tx*PW,cpp:S.bw*100/PW};
+  return{hz:S.hz/100*PH,vpx:PW/2,tx:S.tx*PW,cpp:S.camH*100/Math.max(5,PH-1-S.hz/100*PH)};
 }
 const cppAt=(g,y)=>g.cpp*(PH-1-g.hz)/Math.max(1,y-g.hz);
 const xT=(g,y)=>g.vpx+(g.tx-g.vpx)*(y-g.hz)/(PH-1-g.hz);
@@ -260,7 +261,7 @@ function draw(){
   else if(video&&video.readyState>=2)ctx.drawImage(video,map.ox,map.oy,PW*s,PH*s);
   const g=geo(),yt=yTop(g),yb=PH-1,st=state;
   ctx.lineCap='round';
-  if(cal||(!$('#sheet').hidden&&mode!=='sim')){const[,hy]=P(0,g.hz);ctx.strokeStyle='#ffb21f';ctx.setLineDash([10*dpr,8*dpr]);ctx.lineWidth=2*dpr;ctx.beginPath();ctx.moveTo(0,hy);ctx.lineTo(DW,hy);ctx.stroke();ctx.setLineDash([]);ctx.fillStyle='#ffb21f';ctx.font=`600 ${14*dpr}px Barlow`;ctx.fillText(cal?'UFUK · parmakla sürükle ya da oklarla ayarla':'ufuk',10*dpr,hy-8*dpr);if(cal&&calNote&&performance.now()-calNoteT<3000){ctx.textAlign='center';ctx.fillText(calNote,DW/2,hy+28*dpr);ctx.textAlign='start'}if(cal){ctx.beginPath();ctx.arc(DW/2,hy,14*dpr,0,7);ctx.fill();const[,by]=P(0,PH-1);ctx.fillText(`alt kenar: ${S.bw} m`,10*dpr,Math.min(by,DH)-10*dpr)}}
+  if(cal||(!$('#sheet').hidden&&mode!=='sim')){const[,hy]=P(0,g.hz);ctx.strokeStyle='#ffb21f';ctx.setLineDash([10*dpr,8*dpr]);ctx.lineWidth=2*dpr;ctx.beginPath();ctx.moveTo(0,hy);ctx.lineTo(DW,hy);ctx.stroke();ctx.setLineDash([]);ctx.fillStyle='#ffb21f';ctx.font=`600 ${14*dpr}px Barlow`;ctx.fillText(cal?'UFUK · parmakla sürükle ya da oklarla ayarla':'ufuk',10*dpr,hy-8*dpr);if(cal&&calNote&&performance.now()-calNoteT<3000){ctx.textAlign='center';ctx.fillText(calNote,DW/2,hy+28*dpr);ctx.textAlign='start'}if(cal){ctx.beginPath();ctx.arc(DW/2,hy,14*dpr,0,7);ctx.fill();const[,by]=P(0,PH-1);ctx.fillText(`alt kenar ≈ ${(g.cpp*PW/100).toFixed(1).replace('.',',')} m`,10*dpr,Math.min(by,DH)-10*dpr)}}
   // hedef çizgi (traktörün gittiği yer)
   ctx.setLineDash([12*dpr,10*dpr]);ctx.strokeStyle='rgba(255,255,255,.85)';ctx.lineWidth=3*dpr;ctx.beginPath();ctx.moveTo(...P(xT(g,yb),yb));ctx.lineTo(...P(xT(g,yt),yt));ctx.stroke();ctx.setLineDash([]);
   if(T.ok){
@@ -381,14 +382,16 @@ $('#resetT').onclick=()=>{S.tools=DTOOLS();pickTool('ekim')};
 renderTools();
 document.querySelectorAll('[data-k]').forEach(el=>{const k=el.dataset.k;
   if(el.type==='checkbox')el.checked=!!S[k];else el.value=S[k];
-  el.addEventListener('input',()=>{S[k]=el.type==='checkbox'?el.checked:+el.value;save()})});
+  el.addEventListener('input',()=>{S[k]=el.type==='checkbox'?el.checked:k==='ori'?el.value:+el.value;save();if(k==='ori')applyOri()})});
+function applyOri(){try{if(window.Android&&Android.setOrientation){Android.setOrientation(S.ori);return}const o=screen.orientation;if(!o||!o.lock)return;if(S.ori==='oto')o.unlock();else o.lock(S.ori==='yatay'?'landscape':'portrait').catch(()=>{})}catch(e){}}
+applyOri();
 $('#setBtn').onclick=()=>{$('#sheet').hidden=false};$('#closeSet').onclick=()=>{$('#sheet').hidden=true};
 $('#reacq').onclick=()=>{T.lost=99;T.ok=false};
 $('#setT').onclick=()=>{if(mode==='sim'){msg('Simülasyonda hedef sabit: kamera traktörün tam ortasında.');return}if(!T.ok){msg('Önce iz bulunmalı. Ekrana izin üstüne dokun.');return}S.tx=(T.a*(PH-1)+T.b)/PW;save();msg('Hedef ayarlandı.')};
 function setCal(on){if(on&&mode==='sim'){msg('Simülasyonda kalibrasyon gerekmez. Kamera ya da kendi videonla kalibre et.');return}
-  if(on)sample=false;cal=on;document.body.classList.toggle('cal',on);$('#calib').hidden=!on;$('#sheet').hidden=true;$('#vpick').hidden=true;msg('');$('#calBw').value=S.bw;resize()}
+  if(on)sample=false;cal=on;document.body.classList.toggle('cal',on);$('#calib').hidden=!on;$('#sheet').hidden=true;$('#vpick').hidden=true;msg('');$('#calBw').value=S.camH;resize()}
 $('#calGo').onclick=()=>setCal(true);$('#calX').onclick=()=>setCal(false);
-$('#calBw').oninput=e=>{const v=+e.target.value;if(v>0){S.bw=v;const b=document.querySelector('[data-k=bw]');if(b)b.value=v;save()}};
+$('#calBw').oninput=e=>{const v=+e.target.value;if(v>0){S.camH=v;const b=document.querySelector('[data-k=camH]');if(b)b.value=v;save()}};
 $('#calT').onclick=()=>{$('#setT').click();const t=$('#msgT').textContent;msg('');calNote=t;calNoteT=performance.now()};
 let calNote='',calNoteT=0;
 const nudge=d=>{S.hz=Math.round(Math.max(0,Math.min(70,S.hz+d))*10)/10;const r=document.querySelector('[data-k=hz]');if(r)r.value=S.hz;T.lost=99;save()};
