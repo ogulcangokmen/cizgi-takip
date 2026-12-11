@@ -1,0 +1,332 @@
+<!DOCTYPE html>
+<html lang="tr"><head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Ekim çizgisi takip</title>
+<meta name="claude:search" content="Traktör kabininde telefonda çalışan ekim çizgisi takip uygulaması. Kamera görüntüsünde markörün bıraktığı izi bulur, üstüne hedef çizgi ve koridor çizer, kaç cm sapıldığını ışık çubuğu ve sesle gösterir. İçinde sanal tarla simülasyonu ve video yükleme modu vardır. Bir tür paralel sürüş ışık barı veya markör takip asistanı.">
+<meta name="theme-color" content="#14110d">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@600;700&family=Barlow:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+/* VOICE: kabin göstergesi; kısa, büyük, güneşte okunur.
+   IDEA: tarım makinelerindeki paralel sürüş ışık barı + kamera görüntüsü.
+   PICTURE: tam ekran tarla görüntüsü, üstünde hedef iz, koridor ve LED bar.
+   COLOUR and TYPE: toprak koyusu zemin, yeşil/kehribar/kırmızı durum; Barlow Condensed rakamlar.
+   LAYOUT: üstte mod + LED bar, altta büyük sapma okuması, en altta sürüş tuşları. */
+:root{color-scheme:dark;--bg:#14110d;--ink:#f6f1e7;--mute:#b9ae9c;--pane:rgba(20,17,13,.78);--ok:#46d483;--warn:#ffb21f;--bad:#ff4f3d;--line:rgba(255,255,255,.14)}
+*{box-sizing:border-box;min-width:0}
+html,body{margin:0;height:100%;background:var(--bg);color:var(--ink);font:16px/1.45 Barlow,system-ui,sans-serif;overflow:hidden;-webkit-tap-highlight-color:transparent}
+button,select,input{font:inherit;color:inherit}
+button{cursor:pointer}
+button:focus-visible,select:focus-visible,input:focus-visible{outline:3px solid var(--warn);outline-offset:2px}
+#app{position:fixed;inset:0}
+#view{position:absolute;inset:0;width:100%;height:100%;touch-action:none;display:block}
+.top{position:absolute;left:0;right:0;top:0;display:flex;gap:10px;align-items:center;justify-content:space-between;padding:max(10px,env(safe-area-inset-top)) max(10px,env(safe-area-inset-right)) 0 max(10px,env(safe-area-inset-left))}
+.modes{display:flex;background:var(--pane);border:1px solid var(--line);border-radius:999px;padding:3px;backdrop-filter:blur(6px)}
+.modes button{border:0;background:none;padding:0 14px;height:40px;border-radius:999px;font-weight:600;color:var(--mute)}
+.modes button.on{background:var(--ink);color:var(--bg)}
+.icon{width:44px;height:44px;border-radius:50%;border:1px solid var(--line);background:var(--pane);display:grid;place-items:center}
+.lb{position:absolute;left:50%;transform:translateX(-50%);top:calc(max(10px,env(safe-area-inset-top)) + 54px);display:flex;gap:3px;padding:6px 8px;background:var(--pane);border-radius:10px;border:1px solid var(--line)}
+.lb i{width:clamp(7px,2.6vw,16px);height:20px;border-radius:3px;background:#2c261e}
+.lb i.c{width:clamp(10px,3.6vw,22px)}
+.lb i.g{background:var(--ok);box-shadow:0 0 10px var(--ok)}.lb i.y{background:var(--warn);box-shadow:0 0 10px var(--warn)}.lb i.r{background:var(--bad);box-shadow:0 0 10px var(--bad)}
+.hud{position:absolute;left:50%;transform:translateX(-50%);bottom:calc(max(12px,env(safe-area-inset-bottom)) + var(--ctl,0px));background:var(--pane);border:1px solid var(--line);border-radius:16px;padding:8px 22px 10px;text-align:center;min-width:220px;backdrop-filter:blur(6px);pointer-events:none}
+.dir{display:flex;align-items:center;justify-content:center;gap:8px;font:700 22px/1 "Barlow Condensed",sans-serif;letter-spacing:.02em}
+.dir svg{width:22px;height:22px;visibility:hidden}
+.dev{font:700 clamp(52px,13vw,84px)/1 "Barlow Condensed",sans-serif;font-variant-numeric:tabular-nums;white-space:nowrap}
+.dev small{font-size:.38em;color:var(--mute);margin-left:4px}
+.sub{font-size:13px;color:var(--mute);white-space:nowrap}
+.hud.ok .dir,.hud.ok .dev{color:var(--ok)}.hud.warn .dir,.hud.warn .dev{color:var(--warn)}.hud.bad .dir,.hud.bad .dev{color:var(--bad)}.hud.lost .dev{color:var(--mute)}
+.simctl{position:absolute;left:0;right:0;bottom:0;display:flex;gap:10px;align-items:center;justify-content:space-between;padding:0 max(10px,env(safe-area-inset-right)) max(10px,env(safe-area-inset-bottom)) max(10px,env(safe-area-inset-left))}
+.steer{width:68px;height:68px;border-radius:16px;border:1px solid var(--line);background:var(--pane);display:grid;place-items:center;touch-action:none;user-select:none;-webkit-user-select:none}
+.steer:active,.steer.on{background:var(--ink);color:var(--bg)}
+.simmid{display:flex;flex-wrap:wrap;gap:6px 14px;align-items:center;justify-content:center;background:var(--pane);border:1px solid var(--line);border-radius:14px;padding:6px 12px;font-size:14px}
+.simmid label{display:flex;gap:6px;align-items:center;min-height:36px}
+.simmid input[type=range]{width:90px;accent-color:var(--ok)}
+.simmid input[type=checkbox]{width:20px;height:20px;accent-color:var(--ok)}
+.btn{border:1px solid var(--line);background:#2a241c;border-radius:10px;padding:0 14px;min-height:40px;font-weight:600}
+.btn.pri{background:var(--ok);color:#0d1a12;border:0}
+.msg{position:absolute;left:50%;top:132px;transform:translateX(-50%);width:min(92vw,460px);background:#2b1d12;border:1px solid var(--warn);border-radius:12px;padding:12px 14px;font-size:15px}
+.msg button{margin-top:8px}
+.sheet{position:absolute;top:0;right:0;bottom:0;width:min(100vw,360px);background:#1c1813;border-left:1px solid var(--line);overflow-y:auto;padding:max(14px,env(safe-area-inset-top)) 18px 24px;z-index:5}
+.sheet h2{font:700 26px/1.1 "Barlow Condensed",sans-serif;margin:4px 0 12px;display:flex;justify-content:space-between;align-items:center}
+.sheet h3{font:600 15px/1.2 Barlow,sans-serif;color:var(--mute);margin:18px 0 6px}
+.f{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:8px;align-items:center;padding:6px 0;border-bottom:1px solid var(--line)}
+.f input[type=number],.f select{width:96px;height:40px;border-radius:8px;border:1px solid var(--line);background:#2a241c;padding:0 8px;font-size:16px}
+.f input[type=range]{width:130px;accent-color:var(--warn)}
+.f input[type=checkbox]{width:22px;height:22px;accent-color:var(--ok)}
+.row{display:flex;flex-wrap:wrap;gap:8px;margin-top:10px}
+.note{font-size:14px;color:var(--mute);margin:8px 0 0}
+.start{position:absolute;inset:0;background:radial-gradient(120% 80% at 50% 100%,#3b2a19 0,#14110d 70%);display:grid;place-items:center;padding:24px;z-index:6}
+.start div{max-width:420px}
+.start h1{font:700 clamp(36px,9vw,52px)/1.05 "Barlow Condensed",sans-serif;margin:0 0 10px;text-wrap:balance}
+.start p{color:var(--mute);margin:0 0 10px}
+.start .btn{min-height:52px;font-size:18px;padding:0 28px;margin-top:8px}
+[hidden]{display:none!important}
+body.land .hud{left:auto;right:max(12px,env(safe-area-inset-right));top:50%;bottom:auto;transform:translateY(-50%);min-width:190px}
+@media (max-width:600px){.modes button{padding:0 10px}.simmid{font-size:13px;padding:4px 8px}.steer{width:58px;height:58px}}
+@media (prefers-reduced-motion:reduce){.lb i{box-shadow:none!important}}
+</style></head><body>
+<div id="app">
+  <canvas id="view" aria-label="Kamera görüntüsü ve kılavuz çizgileri"></canvas>
+  <header class="top">
+    <nav class="modes" aria-label="Görüntü kaynağı">
+      <button data-m="sim" class="on">Simülasyon</button><button data-m="cam">Kamera</button><button data-m="vid">Video</button>
+    </nav>
+    <button id="setBtn" class="icon" aria-label="Ayarlar"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="3.2"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3M4.9 4.9l2.1 2.1M17 17l2.1 2.1M4.9 19.1L7 17M17 7l2.1-2.1"/></svg></button>
+  </header>
+  <div class="lb" id="lb" aria-hidden="true"></div>
+  <div id="msg" class="msg" hidden><span id="msgT"></span><br><button class="btn" id="msgX">Tamam</button></div>
+  <section class="hud lost" id="hud" aria-live="polite">
+    <div class="dir"><svg id="aL" viewBox="0 0 24 24" fill="currentColor"><path d="M15 4L6 12l9 8z"/></svg><span id="dir">İz aranıyor</span><svg id="aR" viewBox="0 0 24 24" fill="currentColor"><path d="M9 4l9 8-9 8z"/></svg></div>
+    <div class="dev"><span id="dev">--</span><small>cm</small></div>
+    <div class="sub" id="sub">Ekrana dokunarak izi gösterebilirsin</div>
+  </section>
+  <div class="simctl" id="simctl">
+    <button class="steer" id="left" aria-label="Sola dön"><svg width="28" height="28" viewBox="0 0 24 24" fill="currentColor"><path d="M15 4L6 12l9 8z"/></svg></button>
+    <div class="simmid">
+      <label><input type="checkbox" id="auto" checked> Otomatik sürücü</label>
+      <label>Hız <input type="range" id="spd" min="1" max="4" step="0.5" value="2.5"><output id="spdo">9 km/sa</output></label>
+      <button class="btn" id="kick">Sapma ver</button>
+    </div>
+    <button class="steer" id="right" aria-label="Sağa dön"><svg width="28" height="28" viewBox="0 0 24 24" fill="currentColor"><path d="M9 4l9 8-9 8z"/></svg></button>
+  </div>
+  <aside class="sheet" id="sheet" hidden>
+    <h2>Ayarlar <button class="icon" id="closeSet" aria-label="Kapat"><svg width="18" height="18" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2.5"><path d="M5 5l14 14M19 5L5 19"/></svg></button></h2>
+    <h3>Uyarı</h3>
+    <label class="f">Sarı uyarı (cm)<input type="number" data-k="yel" min="2" max="50" step="1"></label>
+    <label class="f">Kırmızı uyarı (cm)<input type="number" data-k="red" min="5" max="100" step="1"></label>
+    <label class="f">Sesli uyarı<input type="checkbox" data-k="snd"></label>
+    <label class="f">Titreşim<input type="checkbox" data-k="vib"></label>
+    <h3>İz</h3>
+    <label class="f">İz görünümü<select data-k="dark"><option value="1">Koyu oluk</option><option value="0">Açık sırt</option></select></label>
+    <label class="f">Bulunan noktaları göster<input type="checkbox" data-k="dbg"></label>
+    <div class="row"><button class="btn" id="reacq">İzi yeniden ara</button></div>
+    <h3>Kamera kalibrasyonu</h3>
+    <label class="f">Ufuk çizgisi (%)<input type="range" data-k="hz" min="0" max="70" step="1"></label>
+    <label class="f">Görüntü alt kenarı genişliği (m)<input type="number" data-k="bw" min="0.5" max="20" step="0.1"></label>
+    <div class="row"><button class="btn pri" id="setT">Şu anki izi hedef yap</button><button class="btn" id="cenT">Hedefi ortala</button></div>
+    <p class="note">Ufuk çizgisini görüntüdeki ufka hizala. Alt kenar genişliği için kameranın gördüğü en alt satırdaki toprağın genişliğini metreyle ölç. Traktörü ize tam oturttuğunda "Şu anki izi hedef yap"a bas.</p>
+    <h3>Mibzer</h3>
+    <label class="f">İş genişliği (m)<input type="number" data-k="seed" min="1" max="24" step="0.1"></label>
+    <p class="note" id="mnote"></p>
+  </aside>
+  <div class="start" id="start"><div>
+    <h1>Ekim çizgisi takip</h1>
+    <p>Markörün bıraktığı izi kamerada bulur, gitmen gereken yeri yeşil koridorla çizer ve kaç santim saptığını ışık çubuğu ile sesle söyler.</p>
+    <p>Simülasyonla başla: sanal tarlada traktör sağa sola kayarken uyarıları izle, istersen direksiyonu oklarla sen çevir.</p>
+    <button class="btn pri" id="go">Başlat</button>
+  </div></div>
+  <input type="file" id="file" accept="video/*" hidden>
+</div>
+<script>
+{
+const $=s=>document.querySelector(s);
+const cv=$('#view'),ctx=cv.getContext('2d');
+const PW=320;let PH=240;
+const pc=document.createElement('canvas');pc.width=PW;pc.height=PH;
+const pctx=pc.getContext('2d',{willReadFrequently:true});
+const DEF={dark:1,yel:10,red:25,snd:true,vib:true,hz:30,bw:4,tx:.5,seed:6,dbg:false};
+let S=DEF;try{S=Object.assign({},DEF,JSON.parse(localStorage.getItem('cizgi-ayar')||'{}'))}catch(e){}
+const save=()=>{try{localStorage.setItem('cizgi-ayar',JSON.stringify(S))}catch(e){}};
+let mode='sim',video=null,stream=null,actx=null,lastBeep=0,wake=null;
+
+/* ---------- simülasyon ---------- */
+const SIM={hz:72,f:300,h:2.2,s:0,lat:.3,psi:0,v:2.5,auto:true,man:0,bias:0,kick:0};
+const simImg=new ImageData(PW,240);
+const Lw=s=>.35*Math.sin(s/37)+.15*Math.sin(s/13+1);
+function hash(x,y){let h=(x*374761393+y*668265263)|0;h=Math.imul(h^(h>>>13),1274126177);return((h^(h>>>16))&1023)/1023}
+function vn(x,y){const ix=Math.floor(x),iy=Math.floor(y),fx=x-ix,fy=y-iy,a=hash(ix,iy),b=hash(ix+1,iy),c=hash(ix,iy+1),d=hash(ix+1,iy+1),ux=fx*fx*(3-2*fx),uy=fy*fy*(3-2*fy);return a+(b-a)*ux+(c-a)*uy+(a-b-c+d)*ux*uy}
+function renderSim(){
+  const d=simImg.data,{hz,f,h}=SIM,cx=PW/2;
+  for(let y=0;y<240;y++){
+    const o0=y*PW*4;
+    if(y<=hz+1){const t=y/hz;for(let x=0;x<PW;x++){const o=o0+x*4;d[o]=150+60*t;d[o+1]=180+40*t;d[o+2]=215+10*t;d[o+3]=255}continue}
+    const z=h*f/(y-hz),s=SIM.s+z,L=Lw(s),base=SIM.lat+SIM.psi*z,fp=z/f,fog=Math.min(1,z/70),att=fp>.035?.035/fp:1;
+    for(let x=0;x<PW;x++){
+      const wx=base+(x-cx)*fp,dl=wx-L,ad=Math.abs(dl);
+      let v=.55+.22*vn(wx*4,s*1.5)+.14*(hash(Math.floor(wx*30),Math.floor(s*14))-.5)*att;
+      if(dl<-.1){const r=(-dl%.17)/.17;if(r<.18)v-=.07*att}else if(dl>.1)v+=.05*(vn(wx*9,s*5)-.5);
+      if(ad<.03)v-=.34*att;else if(ad<.07)v+=.12*att;
+      const o=o0+x*4,R=v*178,G=v*128,B=v*86;
+      d[o]=R+(196-R)*fog;d[o+1]=G+(184-G)*fog;d[o+2]=B+(170-B)*fog;d[o+3]=255;
+    }
+  }
+}
+function stepSim(dt){
+  SIM.v=+$('#spd').value;SIM.s+=SIM.v*dt;
+  if(SIM.kick>0){SIM.kick-=dt;SIM.psi+=SIM.kdir*.05*dt}
+  if(SIM.auto&&!SIM.man){
+    const za=7;SIM.bias+=(Math.random()-.5)*dt*.05;SIM.bias*=.997;
+    const want=(Lw(SIM.s+za)-SIM.lat)/za+SIM.bias;
+    SIM.psi+=(want-SIM.psi)*Math.min(1,.9*dt);
+  }else SIM.psi+=SIM.man*.06*dt;
+  SIM.psi=Math.max(-.25,Math.min(.25,SIM.psi));
+  SIM.lat+=SIM.v*SIM.psi*dt;
+}
+
+/* ---------- geometri ---------- */
+function geo(){
+  if(mode==='sim')return{hz:SIM.hz,vpx:PW/2,tx:PW/2,cpp:SIM.h/(PH-1-SIM.hz)*100};
+  return{hz:S.hz/100*PH,vpx:PW/2,tx:S.tx*PW,cpp:S.bw*100/PW};
+}
+const cppAt=(g,y)=>g.cpp*(PH-1-g.hz)/Math.max(1,y-g.hz);
+const xT=(g,y)=>g.vpx+(g.tx-g.vpx)*(y-g.hz)/(PH-1-g.hz);
+const yTop=g=>g.hz+.22*(PH-1-g.hz);
+
+/* ---------- iz tespiti ---------- */
+const T={a:0,b:PW/2,ok:false,lost:99,pts:[],conf:0};
+let gray=new Float32Array(PW*PH),ps=new Float32Array(PW+1);
+function detect(im){
+  const g=geo(),W=PW,H=PH,d=im.data,K=22,sg=+S.dark?1:-1;
+  if(gray.length!==W*H)gray=new Float32Array(W*H);
+  for(let i=0,j=0;i<W*H;i++,j+=4)gray[i]=.3*d[j]+.59*d[j+1]+.11*d[j+2];
+  const y0=yTop(g),pts=[],track=T.lost<10;
+  for(let i=0;i<K;i++){
+    const y=Math.round(y0+(H-2-y0)*i/(K-1)),cpp=cppAt(g,y),gw=Math.max(1,Math.round(3/cpp)),k=Math.max(2,Math.round(5/cpp)),o=y*W;
+    for(let x=0;x<W;x++)ps[x+1]=ps[x]+gray[o+x];
+    const m=(a,b)=>(ps[b+1]-ps[a])/(b-a+1);
+    let lo=gw+k,hi=W-1-gw-k;
+    if(track){const px=T.a*y+T.b,win=Math.max(8,Math.round(35/cpp));lo=Math.max(lo,Math.round(px-win));hi=Math.min(hi,Math.round(px+win))}
+    let best=-1e9,bx=-1;
+    for(let x=lo;x<=hi;x++){const c=m(x-gw,x+gw),l=m(x-gw-k,x-gw-1),r=m(x+gw+1,x+gw+k),sc=sg*((l+r)/2-c)-.6*Math.abs(l-r);if(sc>best){best=sc;bx=x}}
+    if(bx>=0&&best>6)pts.push({x:bx,y,w:best});
+  }
+  T.pts=pts;
+  let bi=null,bs=0;
+  for(let i=0;i<pts.length;i++)for(let j=i+1;j<pts.length;j++){
+    const p=pts[i],q=pts[j];if(q.y===p.y)continue;
+    const a=(q.x-p.x)/(q.y-p.y),b=p.x-a*p.y,xh=a*g.hz+b;
+    if(xh<-W*.6||xh>W*1.6)continue;
+    let s=0;const inl=[];for(const r of pts)if(Math.abs(a*r.y+b-r.x)<4){s+=r.w;inl.push(r)}
+    if(s>bs){bs=s;bi=inl}
+  }
+  if(bi&&bi.length>=6){
+    let n=0,sy=0,sx=0,syy=0,sxy=0;for(const r of bi){n++;sy+=r.y;sx+=r.x;syy+=r.y*r.y;sxy+=r.x*r.y}
+    const a=(n*sxy-sx*sy)/(n*syy-sy*sy),b=(sx-a*sy)/n;
+    if(T.ok){T.a+=(a-T.a)*.5;T.b+=(b-T.b)*.5}else{T.a=a;T.b=b}
+    T.ok=true;T.lost=0;T.conf=bi.length/K;
+  }else{T.lost++;if(T.lost>8){T.ok=false;T.conf=0}}
+}
+
+/* ---------- çizim ---------- */
+let DW=0,DH=0,dpr=1,map={s:1,ox:0,oy:0};
+function resize(){dpr=Math.min(2,devicePixelRatio||1);DW=cv.width=Math.round(innerWidth*dpr);DH=cv.height=Math.round(innerHeight*dpr);
+  document.documentElement.style.setProperty('--ctl',mode==='sim'?($('#simctl').offsetHeight+8)+'px':'0px');
+  const land=innerWidth>innerHeight;document.body.classList.toggle('land',land);
+  const t=$('#lb').getBoundingClientRect().bottom+6,b=land?innerHeight:$('#hud').getBoundingClientRect().top-6;
+  area={t:t*dpr,h:Math.max(100,b-t)*dpr}}
+let area={t:0,h:1};
+const P=(x,y)=>[map.ox+x*map.s,map.oy+y*map.s];
+function draw(){
+  let s=Math.max(DW/PW,area.h/PH);if(PW*s>DW*2)s=DW*2/PW;
+  map={s,ox:(DW-PW*s)/2,oy:area.t+(area.h-PH*s)/2};
+  ctx.fillStyle='#14110d';ctx.fillRect(0,0,DW,DH);
+  if(mode==='sim')ctx.drawImage(pc,map.ox,map.oy,PW*s,PH*s);
+  else if(video&&video.readyState>=2)ctx.drawImage(video,map.ox,map.oy,PW*s,PH*s);
+  const g=geo(),yt=yTop(g),yb=PH-1,st=state;
+  ctx.lineCap='round';
+  if(!$('#sheet').hidden&&mode!=='sim'){const[,hy]=P(0,g.hz);ctx.strokeStyle='#ffb21f';ctx.setLineDash([10*dpr,8*dpr]);ctx.lineWidth=2*dpr;ctx.beginPath();ctx.moveTo(0,hy);ctx.lineTo(DW,hy);ctx.stroke();ctx.setLineDash([]);ctx.fillStyle='#ffb21f';ctx.font=`600 ${14*dpr}px Barlow`;ctx.fillText('ufuk',10*dpr,hy-6*dpr)}
+  // hedef çizgi (traktörün gittiği yer)
+  ctx.setLineDash([12*dpr,10*dpr]);ctx.strokeStyle='rgba(255,255,255,.85)';ctx.lineWidth=3*dpr;ctx.beginPath();ctx.moveTo(...P(xT(g,yb),yb));ctx.lineTo(...P(xT(g,yt),yt));ctx.stroke();ctx.setLineDash([]);
+  if(T.ok){
+    const col=st==='bad'?'#ff4f3d':st==='warn'?'#ffb21f':'#46d483',hw=y=>S.yel/cppAt(g,y);
+    const xl=y=>T.a*y+T.b;
+    ctx.fillStyle=col+'33';ctx.beginPath();ctx.moveTo(...P(xl(yt)-hw(yt),yt));ctx.lineTo(...P(xl(yt)+hw(yt),yt));ctx.lineTo(...P(xl(yb)+hw(yb),yb));ctx.lineTo(...P(xl(yb)-hw(yb),yb));ctx.fill();
+    ctx.strokeStyle=col;ctx.lineWidth=5*dpr;ctx.beginPath();ctx.moveTo(...P(xl(yb),yb));ctx.lineTo(...P(xl(yt),yt));ctx.stroke();
+    const[lx,ly]=P(xl(yt),yt);ctx.fillStyle=col;ctx.font=`700 ${15*dpr}px "Barlow Condensed"`;ctx.textAlign='center';ctx.fillText('GİDİLECEK İZ',lx,ly-10*dpr);ctx.textAlign='start';
+    // alt ok: hedeften ize
+    const ya=PH-1-(PH-1-g.hz)*.12,[ax,ay]=P(xT(g,ya),ya),[bx]=P(xl(ya),ya);
+    if(Math.abs(bx-ax)>8*dpr){ctx.strokeStyle=col;ctx.lineWidth=4*dpr;ctx.beginPath();ctx.moveTo(ax,ay);ctx.lineTo(bx,ay);const dd=Math.sign(bx-ax)*12*dpr;ctx.moveTo(bx-dd,ay-9*dpr);ctx.lineTo(bx,ay);ctx.lineTo(bx-dd,ay+9*dpr);ctx.stroke()}
+  }
+  if(S.dbg){ctx.fillStyle='#00e5ff';for(const p of T.pts){const[x,y]=P(p.x,p.y);ctx.fillRect(x-3*dpr,y-3*dpr,6*dpr,6*dpr)}}
+}
+
+/* ---------- gösterge ---------- */
+const lb=$('#lb'),NL=12;lb.innerHTML=Array.from({length:NL*2+1},(_,i)=>`<i class="${i===NL?'c':''}"></i>`).join('');
+const leds=[...lb.children];let state='lost',devS=0;
+function hud(){
+  const g=geo(),yb=PH-1,yt=yTop(g),hudE=$('#hud');
+  if(!T.ok){state='lost';hudE.className='hud lost';$('#dir').textContent='İz aranıyor';$('#dev').textContent='--';$('#aL').style.visibility=$('#aR').style.visibility='hidden';
+    $('#sub').textContent='Ekrana dokunarak izi gösterebilirsin';leds.forEach(l=>l.className=l.classList.contains('c')?'c':'');return}
+  const now=(T.a*yb+T.b-xT(g,yb))*cppAt(g,yb),ahead=(T.a*yt+T.b-xT(g,yt))*cppAt(g,yt);
+  devS+=(now-devS)*.35;const ad=Math.abs(devS);
+  state=ad<S.yel?'ok':ad<S.red?'warn':'bad';hudE.className='hud '+state;
+  $('#dir').textContent=state==='ok'?'DÜZ GİT':devS>0?'SAĞA':'SOLA';
+  $('#aL').style.visibility=state!=='ok'&&devS<0?'visible':'hidden';$('#aR').style.visibility=state!=='ok'&&devS>0?'visible':'hidden';
+  $('#dev').textContent=Math.round(ad);
+  let sub=`İleride: ${Math.round(Math.abs(ahead))} cm ${ahead>0?'sağda':'solda'} · Güven %${Math.round(T.conf*100)}`;
+  if(mode==='sim'){const zb=SIM.h*SIM.f/(yb-SIM.hz),tr=(Lw(SIM.s+zb)-SIM.lat-SIM.psi*zb)*100;sub+=` · Gerçek: ${Math.round(Math.abs(tr))} cm`}
+  $('#sub').textContent=sub;
+  const n=Math.min(NL,Math.round(ad/5)),side=devS>0?1:-1;
+  leds.forEach((l,i)=>{const k=(i-NL)*side;let c=i===NL?'c ':'';if(i===NL)c+=state==='ok'?'g':'';else if(k>0&&k<=n){const cm=k*5;c+=cm<S.yel?'g':cm<S.red?'y':'r'}l.className=c});
+  const t=performance.now();
+  if(state!=='ok'&&t-lastBeep>(state==='bad'?380:950)){lastBeep=t;if(S.snd)beep(devS>0?880:520,state==='bad'?.12:.08);if(S.vib&&navigator.vibrate)try{navigator.vibrate(state==='bad'?90:40)}catch(e){}}
+}
+function beep(f,d){if(!actx)return;try{const o=actx.createOscillator(),g=actx.createGain();o.frequency.value=f;o.type='square';g.gain.setValueAtTime(.12,actx.currentTime);g.gain.exponentialRampToValueAtTime(.001,actx.currentTime+d);o.connect(g).connect(actx.destination);o.start();o.stop(actx.currentTime+d)}catch(e){}}
+
+/* ---------- döngü ---------- */
+let last=performance.now();
+function loop(t){
+  const dt=Math.min(.1,(t-last)/1000);last=t;
+  if(mode==='sim'){if(PH!==240){PH=240;pc.height=240}stepSim(dt);renderSim();pctx.putImageData(simImg,0,0);detect(simImg)}
+  else if(video&&video.readyState>=2&&video.videoWidth){
+    const ph=Math.round(PW*video.videoHeight/video.videoWidth);if(PH!==ph){PH=ph;pc.height=ph}
+    pctx.drawImage(video,0,0,PW,PH);detect(pctx.getImageData(0,0,PW,PH));
+  }
+  hud();draw();requestAnimationFrame(loop);
+}
+
+/* ---------- kaynaklar ---------- */
+function msg(t){$('#msgT').textContent=t;$('#msg').hidden=!t}
+function stopSrc(){if(stream){stream.getTracks().forEach(k=>k.stop());stream=null}if(video){video.pause();if(video.src)URL.revokeObjectURL(video.src);video=null}}
+function mkVideo(){const v=document.createElement('video');v.muted=true;v.playsInline=true;v.setAttribute('playsinline','');v.loop=true;return v}
+async function setMode(m){
+  mode=m;stopSrc();msg('');T.lost=99;T.ok=false;
+  document.querySelectorAll('.modes button').forEach(b=>b.classList.toggle('on',b.dataset.m===m));
+  $('#simctl').hidden=m!=='sim';requestAnimationFrame(resize);
+  if(m==='cam'){
+    try{stream=await navigator.mediaDevices.getUserMedia({video:{facingMode:{ideal:'environment'},width:{ideal:1280},height:{ideal:720}},audio:false});
+      video=mkVideo();video.srcObject=stream;await video.play()}
+    catch(e){msg('Kamera açılamadı. Bu önizleme ekranında kamera kapalıdır; uygulamayı telefonda kendi https adresinden açınca çalışır. Şimdilik "Video" ile tarlada çektiğin bir videoyu yükleyebilirsin.')}
+  }else if(m==='vid'){$('#file').click();msg('Tarlada markör izini çeken bir video seç. Telefonu kabinde tutacağın açıyla çekilmiş olması en iyisi.')}
+}
+$('#file').onchange=e=>{const f=e.target.files[0];if(!f)return;stopSrc();msg('');video=mkVideo();video.src=URL.createObjectURL(f);video.play().catch(()=>{});e.target.value=''};
+document.querySelectorAll('.modes button').forEach(b=>b.onclick=()=>setMode(b.dataset.m));
+
+/* ---------- dokunma ile iz gösterme ---------- */
+cv.addEventListener('pointerdown',e=>{
+  const g=geo(),x=((e.clientX*dpr)-map.ox)/map.s,y=((e.clientY*dpr)-map.oy)/map.s;
+  if(y<=g.hz+2||y>PH)return;
+  const a=(x-g.vpx)/(y-g.hz);T.a=a;T.b=x-a*y;T.lost=0;T.ok=false;
+});
+
+/* ---------- sürüş tuşları ---------- */
+for(const[id,dir]of[['#left',-1],['#right',1]]){const b=$(id);
+  const on=e=>{e.preventDefault();SIM.man=dir;b.classList.add('on')},off=()=>{if(SIM.man===dir)SIM.man=0;b.classList.remove('on')};
+  b.addEventListener('pointerdown',on);b.addEventListener('pointerup',off);b.addEventListener('pointerleave',off);b.addEventListener('pointercancel',off)}
+$('#auto').onchange=e=>SIM.auto=e.target.checked;
+$('#spd').oninput=e=>$('#spdo').textContent=Math.round(e.target.value*3.6)+' km/sa';
+$('#kick').onclick=()=>{SIM.kick=1.2;SIM.kdir=Math.random()<.5?-1:1};
+addEventListener('keydown',e=>{if(mode!=='sim')return;if(e.key==='ArrowLeft')SIM.man=-1;if(e.key==='ArrowRight')SIM.man=1});
+addEventListener('keyup',e=>{if(e.key==='ArrowLeft'||e.key==='ArrowRight')SIM.man=0});
+
+/* ---------- ayarlar ---------- */
+function mnote(){$('#mnote').textContent=`Traktörün ortasıyla izi takip ediyorsan markör diski mibzerin ortasından ${(+S.seed).toFixed(2).replace('.',',')} m uzakta iz bırakmalı. Her geçişte markör yön değiştirir.`}
+document.querySelectorAll('[data-k]').forEach(el=>{const k=el.dataset.k;
+  if(el.type==='checkbox')el.checked=!!S[k];else el.value=k==='dark'?(+S[k]?'1':'0'):S[k];
+  el.addEventListener('input',()=>{S[k]=el.type==='checkbox'?el.checked:+el.value;if(S.red<=S.yel)S.red=S.yel+1;save();mnote()})});
+mnote();
+$('#setBtn').onclick=()=>{$('#sheet').hidden=false};$('#closeSet').onclick=()=>{$('#sheet').hidden=true};
+$('#reacq').onclick=()=>{T.lost=99;T.ok=false};
+$('#setT').onclick=()=>{if(mode==='sim'){msg('Simülasyonda hedef sabit: kamera traktörün tam ortasında.');return}if(!T.ok){msg('Önce iz bulunmalı. Ekrana izin üstüne dokun.');return}S.tx=(T.a*(PH-1)+T.b)/PW;save();msg('Hedef ayarlandı.')};
+$('#cenT').onclick=()=>{S.tx=.5;save()};
+$('#msgX').onclick=()=>msg('');
+$('#go').onclick=async()=>{$('#start').hidden=true;try{actx=new (window.AudioContext||window.webkitAudioContext)();await actx.resume()}catch(e){}
+  try{wake=await navigator.wakeLock?.request('screen')}catch(e){}};
+addEventListener('resize',resize);resize();setTimeout(resize,300);document.fonts&&document.fonts.ready.then(resize);requestAnimationFrame(loop);
+}
+</script>
+</body></html>
