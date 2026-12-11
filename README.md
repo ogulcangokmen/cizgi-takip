@@ -6,4 +6,5 @@ Adres: https://ogulcangokmen.github.io/cizgi-takip/
 
 - **Simülasyon:** sanal tarlada uyarıları dener.
 - **Kamera:** telefonun arka kamerasıyla canlı takip.
-- **Video:** tarlada çekilmiş bir videoyla deneme.
+- **Video:** örnek videolarla (ekim, gübre/ilaç, sürüm) ya da kendi videonla deneme.
+- **Takımlar:** her takımın iş genişliği, iz türü ve uyarı sınırları ayarlardan değiştirilir.
