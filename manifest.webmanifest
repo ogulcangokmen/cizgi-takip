@@ -1,0 +1,17 @@
+{
+  "name": "Ekim çizgisi takip",
+  "short_name": "Çizgi takip",
+  "description": "Markör izini kamerada bulup sapmayı gösteren traktör yardımcısı",
+  "lang": "tr",
+  "start_url": "./",
+  "scope": "./",
+  "display": "fullscreen",
+  "orientation": "any",
+  "background_color": "#14110d",
+  "theme_color": "#14110d",
+  "icons": [
+    {"src": "ikon/icon-192.png", "sizes": "192x192", "type": "image/png"},
+    {"src": "ikon/icon-512.png", "sizes": "512x512", "type": "image/png"},
+    {"src": "ikon/icon-maskable-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable"}
+  ]
+}

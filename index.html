@@ -5,6 +5,9 @@
 <title>Ekim çizgisi takip</title>
 <meta name="claude:search" content="Traktör kabininde telefonda çalışan ekim çizgisi takip uygulaması. Ekim, gübre, ilaçlama ve sürüm takımları için genişlik seçilir; kamera görüntüsünde markör izini, tekerlek izini veya toprak sınırını bulur, üstüne hedef çizgi ve koridor çizer, kaç cm sapıldığını ışık çubuğu ve sesle gösterir. İçinde sanal tarla simülasyonu ve video yükleme modu vardır. Bir tür paralel sürüş ışık barı veya markör takip asistanı.">
 <meta name="theme-color" content="#14110d">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="ikon/icon-192.png">
+<link rel="apple-touch-icon" href="ikon/icon-192.png">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <link rel="preconnect" href="https://fonts.googleapis.com">
@@ -367,6 +370,7 @@ $('#cenT').onclick=()=>{S.tx=.5;save()};
 $('#msgX').onclick=()=>msg('');
 $('#go').onclick=async()=>{$('#start').hidden=true;try{actx=new (window.AudioContext||window.webkitAudioContext)();await actx.resume()}catch(e){}
   try{wake=await navigator.wakeLock?.request('screen')}catch(e){}};
+if('serviceWorker'in navigator&&location.protocol==='https:'&&location.hostname!=='appassets.androidplatform.net')navigator.serviceWorker.register('sw.js').catch(()=>{});
 addEventListener('resize',resize);resize();setTimeout(resize,300);document.fonts&&document.fonts.ready.then(resize);requestAnimationFrame(loop);
 }
 </script>

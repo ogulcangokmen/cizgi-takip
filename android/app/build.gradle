@@ -1,0 +1,31 @@
+plugins { id 'com.android.application' }
+android {
+    namespace 'com.ogulcan.cizgitakip'
+    compileSdk 35
+    defaultConfig {
+        applicationId 'com.ogulcan.cizgitakip'
+        minSdk 24
+        targetSdk 35
+        versionCode((project.findProperty('vc') ?: '1') as int)
+        versionName "1.${project.findProperty('vc') ?: '0'}"
+    }
+    // Sabit imza: güncellemeler eski sürümün üstüne kurulabilsin diye. Kişisel kullanım içindir.
+    signingConfigs {
+        sabit {
+            storeFile file('../imza.keystore')
+            storePassword 'cizgitakip'
+            keyAlias 'cizgi'
+            keyPassword 'cizgitakip'
+        }
+    }
+    buildTypes {
+        release { signingConfig signingConfigs.sabit; minifyEnabled false }
+        debug { signingConfig signingConfigs.sabit }
+    }
+    compileOptions {
+        sourceCompatibility JavaVersion.VERSION_17
+        targetCompatibility JavaVersion.VERSION_17
+    }
+    androidResources { noCompress 'mp4' }
+}
+dependencies { implementation 'androidx.webkit:webkit:1.12.1' }
